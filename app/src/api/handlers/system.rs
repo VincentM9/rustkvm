@@ -70,6 +70,13 @@ pub async fn reset_config() -> Result<Value> {
             *cfg = crate::config::types::Config::default();
         })
         .await?;
+    if let Err(e) = crate::internet_passthrough::apply(
+        &crate::config::types::InternetPassthroughConfig::default(),
+    )
+    .await
+    {
+        warn!("Could not stop internet passthrough after config reset: {e:#}");
+    }
     info!("Configuration reset to default and saved");
     Ok(Value::Null)
 }

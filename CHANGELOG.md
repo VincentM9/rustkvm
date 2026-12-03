@@ -13,6 +13,10 @@ the first release, `0.1.0`.
 
 ### Added
 
+- **Internet passthrough** (opt-in, off by default): share the KVM's connection with the
+  target through a spare Ethernet port, with NAT, a built-in DHCP server and no change to
+  the KVM's own `eth0`. `getInternetPassthrough` / `setInternetPassthrough` RPCs; see
+  [docs/internet-passthrough.md](docs/internet-passthrough.md).
 - **AI-agent access**: MCP server at `POST /mcp` with screenshot, typing, key combo,
   mouse, ATX / DC power, Wake-on-LAN and generic `rpc_call` tools ([#26]).
 - **API tokens**: `Authorization: Bearer` tokens for scripts and agents, stored as a

@@ -25,6 +25,7 @@ pub mod version;
 
 pub mod failsafe;
 pub mod hidrpc;
+pub mod internet_passthrough;
 pub mod mcp;
 pub mod network;
 pub mod vision;

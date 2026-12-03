@@ -27,6 +27,7 @@ getEDID
 getFailsafeMode
 getHealth
 getHostDisplayIdleMode
+getInternetPassthrough
 getJigglerConfig
 getJigglerState
 getKeyDownState
@@ -97,6 +98,7 @@ setDevChannelState
 setDevModeState
 setEDID
 setHostDisplayIdleMode
+setInternetPassthrough
 setJigglerConfig
 setJigglerState
 setKeyboardLayout

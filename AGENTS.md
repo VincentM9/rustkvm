@@ -97,7 +97,7 @@ lib.rs                   # module roots (see below)
 ├── api/                 # JSON-RPC 2.0
 │   ├── registry.rs      # RpcRegistry; transport-agnostic `JsonRpcProcessor::dispatch`; per-call counter + latency histogram
 │   ├── registry_builder.rs
-│   ├── handlers/{hid,media,network,system,usb}.rs
+│   ├── handlers/{hid,internet_passthrough,media,network,system,usb}.rs
 │   ├── events.rs        # broadcast events: usbState, keyboardLedState, failsafeMode, willReboot, networkState (videoInputState comes from video.rs)
 │   └── types.rs
 ├── web/                 # Salvo router (split by concern)
@@ -134,6 +134,11 @@ lib.rs                   # module roots (see below)
 ├── assets.rs            # rust-embed: ClientAssets (../crates/rkvm-web/dist), BuiltinImages (../assets/images)
 ├── dev_mode.rs          # Dev mode marker file + SSH keys
 ├── network.rs           # NetworkConfig, hostname init, 30s state broadcast
+├── internet_passthrough/ # shares the KVM's uplink with the target over a spare Ethernet port (opt-in, docs/internet-passthrough.md)
+│   ├── mod.rs           # start/stop/status; sets eth1's address, ip_forward, supervises the address, skips failsafe
+│   ├── dhcp.rs          # in-app DHCP server (pure codec + lease table, .100-.199) handing the target the device's upstream DNS
+│   ├── firewall.rs      # iptables rules in dedicated RKVM_PT_* chains: NAT, forward, and INPUT drop from the target
+│   └── netif.rs         # address/link via ioctl (no `ip` in the image), sysfs carrier/MAC
 ├── mcp.rs               # MCP server (`POST /mcp`, protected): initialize, tools/list, tools/call → RpcRegistry::call; screenshot returns a JPEG image block
 ├── vision.rs            # readScreenText/findScreenText/waitForText/waitScreenStable: raw NV12 frame → rkvm_vision::Engine (lazy, models in /userdata/rustkvm/vision); last read cached by frame fingerprint
 ├── hidrpc/              # Binary HID-RPC over WebRTC data channels

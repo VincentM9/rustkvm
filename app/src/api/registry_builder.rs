@@ -4,7 +4,7 @@ use anyhow::anyhow;
 use once_cell::sync::Lazy;
 use serde_json::Value;
 
-use super::handlers::{hid, media, network, system, usb};
+use super::handlers::{hid, internet_passthrough, media, network, system, usb};
 use super::registry::RpcRegistry;
 
 static DEFAULT_REGISTRY: Lazy<Arc<RpcRegistry>> = Lazy::new(|| Arc::new(create_default_registry()));
@@ -235,6 +235,16 @@ pub fn create_default_registry() -> RpcRegistry {
     });
     registry.register_async("renewDHCPLease", |_params| {
         Box::pin(async move { network::renew_dhcp_lease().await })
+    });
+    registry.register_async("getInternetPassthrough", |_params| {
+        Box::pin(async move { internet_passthrough::get_internet_passthrough().await })
+    });
+    registry.register_async("setInternetPassthrough", |params| {
+        Box::pin(async move {
+            let params: internet_passthrough::SetInternetPassthroughParams =
+                serde_json::from_value(params.ok_or(anyhow!("Missing required parameters"))?)?;
+            internet_passthrough::set_internet_passthrough(params).await
+        })
     });
     registry.register_no_params("getNetworkIpAddress", network::get_network_ip_address);
     registry.register_typed("setNetworkIpAddress", network::set_network_ip_address);

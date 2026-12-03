@@ -175,6 +175,72 @@ impl Default for NetworkConfig {
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct InternetPassthroughConfig {
+    #[serde(default)]
+    pub enabled: bool,
+    /// Spare Ethernet port the target machine is plugged into.
+    #[serde(default = "default_passthrough_interface")]
+    pub interface: String,
+    /// Address of the KVM on that port; the target gets a /24 around it.
+    #[serde(default = "default_passthrough_address")]
+    pub address: String,
+}
+
+fn default_passthrough_interface() -> String {
+    "eth1".to_string()
+}
+fn default_passthrough_address() -> String {
+    "10.77.0.1".to_string()
+}
+
+impl Default for InternetPassthroughConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            interface: default_passthrough_interface(),
+            address: default_passthrough_address(),
+        }
+    }
+}
+
+impl InternetPassthroughConfig {
+    pub fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// Parsed gateway address; its last octet must leave the DHCP pool (.100-.199) free.
+    pub fn gateway(&self) -> Result<std::net::Ipv4Addr> {
+        let ip: std::net::Ipv4Addr = self
+            .address
+            .parse()
+            .map_err(|_| anyhow::anyhow!("address '{}' is not an IPv4 address", self.address))?;
+        if !ip.is_private() {
+            bail!("address {ip} must be a private (RFC 1918) address");
+        }
+        let host = ip.octets()[3];
+        if host == 0 || host == 255 || (100..=199).contains(&host) {
+            bail!("address {ip}: last octet must be 1-99 or 200-254 (100-199 is the DHCP pool)");
+        }
+        Ok(ip)
+    }
+
+    pub fn validate(&self) -> Result<()> {
+        let name = self.interface.as_str();
+        let valid_name = !name.is_empty()
+            && name.len() <= 15
+            && name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'));
+        if !valid_name {
+            bail!("interface '{name}' is not a valid interface name");
+        }
+        if name == crate::network::NET_IF_NAME {
+            bail!("interface '{name}' carries the KVM's own connection and cannot be shared");
+        }
+        self.gateway().map(|_| ())
+    }
+}
+
 fn default_cloud_url() -> String {
     "https://api.rustkvm.com".to_string()
 }
@@ -246,6 +312,10 @@ pub struct Config {
     pub audio_enabled: bool,
     #[serde(default)]
     pub host_display_disable_when_idle: bool,
+    /// Left out of the file while untouched, so a device that never used the
+    /// feature still reads back on firmware that predates it.
+    #[serde(default, skip_serializing_if = "InternetPassthroughConfig::is_default")]
+    pub internet_passthrough: InternetPassthroughConfig,
 }
 
 impl Default for Config {
@@ -277,6 +347,7 @@ impl Default for Config {
             network_config: NetworkConfig::default(),
             audio_enabled: true,
             host_display_disable_when_idle: false,
+            internet_passthrough: InternetPassthroughConfig::default(),
         }
     }
 }
@@ -317,6 +388,12 @@ impl Config {
 
         self.network_config.time_sync_parallel =
             self.network_config.time_sync_parallel.clamp(1, 16);
+
+        // A bad value here must not stop the device from booting: fall back to off.
+        if let Err(e) = self.internet_passthrough.validate() {
+            tracing::warn!("Invalid internet_passthrough settings, disabling them: {e}");
+            self.internet_passthrough = InternetPassthroughConfig::default();
+        }
 
         if errors.is_empty() { Ok(()) } else { Err(errors) }
     }

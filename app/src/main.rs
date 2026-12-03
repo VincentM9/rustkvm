@@ -2,7 +2,9 @@ use rkvm_net::mdns::{Mdns, MdnsListenOptions, MdnsOptions};
 use rustkvm::cli::Cli;
 use rustkvm::hardware::usb::storage as virtual_media;
 use rustkvm::hardware::{hw, jiggler, tuning, usb};
-use rustkvm::{cloud, config, failsafe, mqtt, network, observability, tls, video, web};
+use rustkvm::{
+    cloud, config, failsafe, internet_passthrough, mqtt, network, observability, tls, video, web,
+};
 use tokio::signal;
 use tokio_util::sync::CancellationToken;
 use tracing::{Level, error, info, warn};
@@ -166,6 +168,8 @@ async fn async_main(cli: Cli) -> anyhow::Result<()> {
 
     video::spawn_video_supervisor();
 
+    internet_passthrough::start_from_config().await;
+
     if let Err(e) = virtual_media::set_initial_virtual_media_state().await {
         warn!("Failed to set initial virtual media state: {}", e);
     }
@@ -218,6 +222,7 @@ async fn async_main(cli: Cli) -> anyhow::Result<()> {
         warn!("Failed to disarm watchdog (extra safety attempt): {}", e);
     }
 
+    internet_passthrough::shutdown().await;
     video::shutdown_video_pipeline().await;
 
     info!("Shutdown complete");
