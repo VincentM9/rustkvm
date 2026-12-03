@@ -97,7 +97,7 @@ lib.rs                   # module roots (see below)
 ├── api/                 # JSON-RPC 2.0
 │   ├── registry.rs      # RpcRegistry; transport-agnostic `JsonRpcProcessor::dispatch`; per-call counter + latency histogram
 │   ├── registry_builder.rs
-│   ├── handlers/{hid,media,network,system,usb}.rs
+│   ├── handlers/{hdmi_passthrough,hid,media,network,system,usb}.rs
 │   ├── events.rs        # broadcast events: usbState, keyboardLedState, failsafeMode, willReboot, networkState (videoInputState comes from video.rs)
 │   └── types.rs
 ├── web/                 # Salvo router (split by concern)
@@ -130,6 +130,8 @@ lib.rs                   # module roots (see below)
 ├── tls.rs               # Self-signed certs via rcgen
 ├── terminal.rs          # web terminal: /bin/sh on a PTY (`AsyncFd`), one ordered output task per data channel, shell reaped on close
 ├── pipeline.rs          # Video/audio pipeline (zero-copy)
+├── hdmi_passthrough/    # mirrors the capture on the board's HDMI output (opt-in, docs/hdmi-passthrough.md)
+│   └── mod.rs           # `mirror()` probe on the valve sink pad pushes buffer refs (no map/copy) into a separate `appsrc ! queue(1, leaky) ! kmssink` pipeline with its own bus and retry supervisor; failures never touch the capture pipeline
 ├── remote_mount.rs      # Remote filesystem mount
 ├── assets.rs            # rust-embed: ClientAssets (../crates/rkvm-web/dist), BuiltinImages (../assets/images)
 ├── dev_mode.rs          # Dev mode marker file + SSH keys

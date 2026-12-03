@@ -8,6 +8,7 @@ pub mod cli;
 pub mod cloud;
 pub mod config;
 pub mod hardware;
+pub mod hdmi_passthrough;
 pub mod pipeline;
 pub mod remote_mount;
 pub mod state;

@@ -25,6 +25,7 @@ getDeviceID
 getDisplayState
 getEDID
 getFailsafeMode
+getHdmiPassthrough
 getHealth
 getHostDisplayIdleMode
 getJigglerConfig
@@ -96,6 +97,7 @@ setDefaultLogLevel
 setDevChannelState
 setDevModeState
 setEDID
+setHdmiPassthrough
 setHostDisplayIdleMode
 setJigglerConfig
 setJigglerState

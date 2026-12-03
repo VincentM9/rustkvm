@@ -2,7 +2,9 @@ use rkvm_net::mdns::{Mdns, MdnsListenOptions, MdnsOptions};
 use rustkvm::cli::Cli;
 use rustkvm::hardware::usb::storage as virtual_media;
 use rustkvm::hardware::{hw, jiggler, tuning, usb};
-use rustkvm::{cloud, config, failsafe, mqtt, network, observability, tls, video, web};
+use rustkvm::{
+    cloud, config, failsafe, hdmi_passthrough, mqtt, network, observability, tls, video, web,
+};
 use tokio::signal;
 use tokio_util::sync::CancellationToken;
 use tracing::{Level, error, info, warn};
@@ -176,6 +178,8 @@ async fn async_main(cli: Cli) -> anyhow::Result<()> {
 
     jiggler::run_jiggler_cron_tab().await;
 
+    hdmi_passthrough::start_from_config().await;
+
     tokio::spawn(mqtt::start_mqtt());
 
     if !cli.network.mdns_disable {
@@ -219,6 +223,7 @@ async fn async_main(cli: Cli) -> anyhow::Result<()> {
     }
 
     video::shutdown_video_pipeline().await;
+    hdmi_passthrough::shutdown().await;
 
     info!("Shutdown complete");
 

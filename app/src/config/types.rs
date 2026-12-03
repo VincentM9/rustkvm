@@ -103,6 +103,22 @@ impl Default for UsbDevices {
     }
 }
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct HdmiPassthroughConfig {
+    #[serde(default)]
+    pub enabled: bool,
+    /// DRM connector of the board's HDMI output; unset picks one automatically.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub connector_id: Option<u32>,
+}
+
+impl HdmiPassthroughConfig {
+    pub fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct NetworkConfig {
@@ -242,6 +258,11 @@ pub struct Config {
     pub usb_devices: UsbDevices,
     pub network_config: NetworkConfig,
 
+    /// Left out of the file while untouched, so a device that never used the
+    /// feature still reads back on firmware that predates it.
+    #[serde(default, skip_serializing_if = "HdmiPassthroughConfig::is_default")]
+    pub hdmi_passthrough: HdmiPassthroughConfig,
+
     #[serde(default = "default_true")]
     pub audio_enabled: bool,
     #[serde(default)]
@@ -275,6 +296,7 @@ impl Default for Config {
             usb_config: UsbConfig::default(),
             usb_devices: UsbDevices::default(),
             network_config: NetworkConfig::default(),
+            hdmi_passthrough: HdmiPassthroughConfig::default(),
             audio_enabled: true,
             host_display_disable_when_idle: false,
         }

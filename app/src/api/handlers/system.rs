@@ -70,6 +70,12 @@ pub async fn reset_config() -> Result<Value> {
             *cfg = crate::config::types::Config::default();
         })
         .await?;
+    if let Err(e) =
+        crate::hdmi_passthrough::apply(&crate::config::types::HdmiPassthroughConfig::default())
+            .await
+    {
+        warn!("Could not stop HDMI passthrough after config reset: {e:#}");
+    }
     info!("Configuration reset to default and saved");
     Ok(Value::Null)
 }

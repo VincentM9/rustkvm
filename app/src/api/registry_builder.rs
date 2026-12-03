@@ -4,7 +4,7 @@ use anyhow::anyhow;
 use once_cell::sync::Lazy;
 use serde_json::Value;
 
-use super::handlers::{hid, media, network, system, usb};
+use super::handlers::{hdmi_passthrough, hid, media, network, system, usb};
 use super::registry::RpcRegistry;
 
 static DEFAULT_REGISTRY: Lazy<Arc<RpcRegistry>> = Lazy::new(|| Arc::new(create_default_registry()));
@@ -239,6 +239,16 @@ pub fn create_default_registry() -> RpcRegistry {
     registry.register_no_params("getNetworkIpAddress", network::get_network_ip_address);
     registry.register_typed("setNetworkIpAddress", network::set_network_ip_address);
     registry.register_no_params("getDisplayState", media::get_display_state);
+    registry.register_async("getHdmiPassthrough", |_params| {
+        Box::pin(async move { hdmi_passthrough::get_hdmi_passthrough().await })
+    });
+    registry.register_async("setHdmiPassthrough", |params| {
+        Box::pin(async move {
+            let params: hdmi_passthrough::SetHdmiPassthroughParams =
+                serde_json::from_value(params.ok_or(anyhow!("Missing required parameters"))?)?;
+            hdmi_passthrough::set_hdmi_passthrough(params).await
+        })
+    });
 
     registry.register_async("getLocalLoopbackOnly", |_params| {
         Box::pin(async move {

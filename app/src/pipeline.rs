@@ -334,6 +334,9 @@ impl VideoPipeline {
         valve.static_pad("sink").context("Valve has no sink pad")?.add_probe(
             gst::PadProbeType::BUFFER,
             move |pad, info| {
+                if let Some(buffer) = info.buffer() {
+                    crate::hdmi_passthrough::mirror(pad, buffer);
+                }
                 if !probe_requested.swap(false, Ordering::AcqRel) {
                     return gst::PadProbeReturn::Ok;
                 }

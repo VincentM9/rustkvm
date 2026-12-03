@@ -13,6 +13,10 @@ the first release, `0.1.0`.
 
 ### Added
 
+- **HDMI passthrough** (opt-in, off by default): mirror the target's picture on a monitor
+  plugged into the board's own HDMI output, in a separate pipeline so it cannot affect remote
+  video. `getHdmiPassthrough` / `setHdmiPassthrough` RPCs; see
+  [docs/hdmi-passthrough.md](docs/hdmi-passthrough.md).
 - **AI-agent access**: MCP server at `POST /mcp` with screenshot, typing, key combo,
   mouse, ATX / DC power, Wake-on-LAN and generic `rpc_call` tools ([#26]).
 - **API tokens**: `Authorization: Bearer` tokens for scripts and agents, stored as a
