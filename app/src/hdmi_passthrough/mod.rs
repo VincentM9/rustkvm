@@ -352,6 +352,13 @@ async fn supervise(cfg: HdmiPassthroughConfig, first: Option<Display>, cancel: C
 mod tests {
     use super::*;
 
+    /// The mirror state is process-wide, so tests that start or stop it take turns.
+    static MIRROR_STATE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    fn exclusive() -> std::sync::MutexGuard<'static, ()> {
+        MIRROR_STATE.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
     fn fake_drm(dir: &Path, entries: &[(&str, &str, &str)]) {
         for (name, id, status) in entries {
             let d = dir.join(name);
@@ -412,6 +419,7 @@ mod tests {
 
     #[test]
     fn a_sink_that_cannot_be_created_fails_closed() {
+        let _turn = exclusive();
         let cfg = HdmiPassthroughConfig::default();
         assert!(gst::init().is_ok());
         assert!(Display::start_with(&cfg, "no-such-sink-element").is_err());
@@ -424,6 +432,7 @@ mod tests {
     /// which a bare CI host may lack, so it skips there.
     #[test]
     fn mirrors_frames_without_touching_the_source_pipeline() {
+        let _turn = exclusive();
         gst::init().expect("gst init");
         let needed = ["videotestsrc", "capsfilter", "fakesink", "appsrc", "queue"];
         if needed.iter().any(|f| gst::ElementFactory::find(f).is_none()) {

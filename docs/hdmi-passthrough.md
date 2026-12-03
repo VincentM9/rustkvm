@@ -12,31 +12,44 @@ This is a mirror of the capture, not a hardware loop-through: the picture is the
 the encoder sees, shown a frame or two later, and it needs the KVM powered and running.
 Video only for now (no audio on the local output).
 
+## Check the device first
+
+Before building firmware, on the device: `ls /dev/dri /sys/class/drm` and
+`zcat /proc/config.gz | grep ^CONFIG_DRM_ROCKCHIP=`. No `/dev/dri/card0` means the kernel has
+no display driver for the output and the mirror cannot work.
+
 ## Requirements
 
-- A firmware with the GStreamer `kms` plugin (`BR2_PACKAGE_GST1_PLUGINS_BAD_PLUGIN_KMS=y`,
-  added to the headless defconfig), so a reflash is needed. Without it, enabling fails with
+- A firmware with the GStreamer `kms` plugin (`BR2_PACKAGE_GST1_PLUGINS_BAD_PLUGIN_KMS=y`, added by
+  `os/rk3588/patches/buildroot/0003-rustkvm-defconfig-gst-kms.patch`), so a reflash is needed. Without it, enabling fails with
   an error naming the plugin.
 - A monitor on the board's HDMI output. If none is connected the mirror keeps retrying
   (every 2 s, backing off to 60 s) and starts by itself when one appears.
 
 ## Use
 
+There is no Settings toggle yet; the feature is driven by RPC. In `noPassword` mode leave
+the header out; otherwise use an API token, see [api.md](api.md#api-tokens).
+
 ```bash
 # see the outputs the kernel exposes (connected, connector_id)
-curl -sk -X POST https://<kvm>/device/rpc -H "Authorization: Bearer $TOKEN" \
+curl -k https://rustkvm.local/device/rpc \
+  -H "Authorization: Bearer $RUSTKVM_TOKEN" \
   -d '{"jsonrpc":"2.0","id":1,"method":"getHdmiPassthrough"}'
 
 # enable on the automatic output
-curl -sk -X POST https://<kvm>/device/rpc -H "Authorization: Bearer $TOKEN" \
+curl -k https://rustkvm.local/device/rpc \
+  -H "Authorization: Bearer $RUSTKVM_TOKEN" \
   -d '{"jsonrpc":"2.0","id":2,"method":"setHdmiPassthrough","params":{"enabled":true}}'
 
 # pick a specific output by connector_id (0 goes back to automatic)
-curl -sk -X POST https://<kvm>/device/rpc -H "Authorization: Bearer $TOKEN" \
+curl -k https://rustkvm.local/device/rpc \
+  -H "Authorization: Bearer $RUSTKVM_TOKEN" \
   -d '{"jsonrpc":"2.0","id":3,"method":"setHdmiPassthrough","params":{"enabled":true,"connector_id":190}}'
 
 # disable
-curl -sk -X POST https://<kvm>/device/rpc -H "Authorization: Bearer $TOKEN" \
+curl -k https://rustkvm.local/device/rpc \
+  -H "Authorization: Bearer $RUSTKVM_TOKEN" \
   -d '{"jsonrpc":"2.0","id":4,"method":"setHdmiPassthrough","params":{"enabled":false}}'
 ```
 
@@ -60,6 +73,8 @@ disable it first when diagnosing.
 
 - `kmssink` takes over the HDMI output, so the boot console on it goes away while the mirror runs
   and comes back when it stops.
+- `kmssink` may have to copy frames in software if it cannot import the capture buffers;
+  watch CPU load and remote frame rate at 4K60 with the mirror on.
 - A 4K source on a 1080p monitor relies on the display plane scaling it down; check the
   picture and that remote video stays smooth.
 - The section is written to `config.toml` only once you change it. Disable the feature before
