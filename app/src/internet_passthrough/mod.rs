@@ -148,6 +148,10 @@ async fn start(cfg: &InternetPassthroughConfig) -> Result<Active> {
     if let Some((other, addr)) = overlapping_interface(gateway, iface) {
         bail!("{subnet} overlaps {other} ({addr}); choose a different address");
     }
+    let routes = std::fs::read_to_string("/proc/net/route").context("reading the routing table")?;
+    if let Some(why) = port_conflict(iface, gateway, &routes, &ipv4_addresses(iface)) {
+        bail!("{why}");
+    }
 
     release_from_dhcp_client(iface).await;
     netif::configure(iface, gateway, PREFIX)?;
@@ -298,6 +302,46 @@ fn overlapping_interface(gateway: Ipv4Addr, own_iface: &str) -> Option<(String, 
         }
         _ => None,
     })
+}
+
+/// Why `iface` must not be taken over, or `None` when it is free to use.
+/// Both dhcpcd and the uplink can sit on any port, so the name alone proves nothing.
+pub fn port_conflict(
+    iface: &str,
+    gateway: Ipv4Addr,
+    routes: &str,
+    addrs: &[Ipv4Addr],
+) -> Option<String> {
+    let has_default_route = routes.lines().skip(1).any(|line| {
+        let mut cols = line.split_whitespace();
+        cols.next() == Some(iface) && cols.next() == Some("00000000")
+    });
+    if has_default_route {
+        return Some(format!(
+            "{iface} carries the KVM's default route, so it is the uplink; \
+             move the target to the other Ethernet port or choose another interface"
+        ));
+    }
+    addrs.iter().find(|a| !in_same_subnet(gateway, **a) && !a.is_link_local()).map(|a| {
+        format!(
+            "{iface} already has the address {a} from another network; it looks connected to a \
+             LAN with its own DHCP server, and sharing it would hand out addresses there"
+        )
+    })
+}
+
+fn ipv4_addresses(iface: &str) -> Vec<Ipv4Addr> {
+    if_addrs::get_if_addrs()
+        .map(|all| {
+            all.iter()
+                .filter(|i| i.name == iface)
+                .filter_map(|i| match &i.addr {
+                    if_addrs::IfAddr::V4(v) => Some(v.ip),
+                    if_addrs::IfAddr::V6(_) => None,
+                })
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 pub fn in_same_subnet(gateway: Ipv4Addr, other: Ipv4Addr) -> bool {

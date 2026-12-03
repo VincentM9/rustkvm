@@ -228,11 +228,11 @@ impl InternetPassthroughConfig {
 
     pub fn validate(&self) -> Result<()> {
         let name = self.interface.as_str();
-        let valid_name = !name.is_empty()
-            && name.len() <= 15
+        let valid_name = name.len() <= 15
+            && (name.starts_with("eth") || name.starts_with("en"))
             && name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'));
         if !valid_name {
-            bail!("interface '{name}' is not a valid interface name");
+            bail!("interface '{name}' is not an Ethernet port (expected a name such as eth1)");
         }
         if name == crate::network::NET_IF_NAME {
             bail!("interface '{name}' carries the KVM's own connection and cannot be shared");

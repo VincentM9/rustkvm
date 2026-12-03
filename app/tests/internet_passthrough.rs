@@ -7,7 +7,7 @@ use rustkvm::internet_passthrough::dhcp::{
     LeaseTable, Params, Reply, Request, dns_for_target, encode_reply, parse_request,
 };
 use rustkvm::internet_passthrough::firewall::{setup_rules, subnet_of, teardown_rules};
-use rustkvm::internet_passthrough::in_same_subnet;
+use rustkvm::internet_passthrough::{in_same_subnet, port_conflict};
 
 const GATEWAY: Ipv4Addr = Ipv4Addr::new(10, 77, 0, 1);
 
@@ -302,6 +302,10 @@ fn config_validation_rules() {
         c.validate().is_err()
     };
     assert!(with(|c| c.interface = "eth0".into()), "the management port is off limits");
+    assert!(with(|c| c.interface = "lo".into()), "loopback is not a port to share");
+    assert!(with(|c| c.interface = "tailscale0".into()), "tunnels are not ports to share");
+    assert!(with(|c| c.interface = "wlan0".into()));
+    assert!(!with(|c| c.interface = "eth2".into()));
     assert!(with(|c| c.interface = String::new()));
     assert!(with(|c| c.interface = "this-name-is-too-long".into()));
     assert!(with(|c| c.interface = "eth1; reboot".into()));
@@ -319,4 +323,34 @@ fn invalid_saved_settings_fall_back_to_off_instead_of_failing_load() {
     cfg.internet_passthrough.interface = "eth0".into();
     cfg.validate().expect("config still validates");
     assert_eq!(cfg.internet_passthrough, InternetPassthroughConfig::default());
+}
+
+const ROUTES: &str =
+    "Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\tMask\tMTU\tWindow\tIRTT
+eth0\t00000000\t0101A8C0\t0003\t0\t0\t100\t00000000\t0\t0\t0
+eth0\t0001A8C0\t00000000\t0001\t0\t0\t100\t00FFFFFF\t0\t0\t0
+";
+
+#[test]
+fn the_port_carrying_the_uplink_is_refused_whatever_its_name() {
+    let why = port_conflict("eth0", GATEWAY, ROUTES, &[]).expect("uplink refused");
+    assert!(why.contains("uplink"), "{why}");
+    let swapped = ROUTES.replace("eth0", "eth1");
+    assert!(port_conflict("eth1", GATEWAY, &swapped, &[]).is_some());
+    assert!(port_conflict("eth1", GATEWAY, ROUTES, &[]).is_none(), "the other port is free");
+}
+
+#[test]
+fn a_port_with_a_lan_address_is_refused() {
+    let lan = [Ipv4Addr::new(192, 168, 1, 50)];
+    let why = port_conflict("eth1", GATEWAY, ROUTES, &lan).expect("LAN refused");
+    assert!(why.contains("192.168.1.50"), "{why}");
+}
+
+#[test]
+fn link_local_and_our_own_leftover_address_are_allowed() {
+    let link_local = [Ipv4Addr::new(169, 254, 7, 7)];
+    assert!(port_conflict("eth1", GATEWAY, ROUTES, &link_local).is_none());
+    assert!(port_conflict("eth1", GATEWAY, ROUTES, &[GATEWAY]).is_none(), "left over from a crash");
+    assert!(port_conflict("eth1", GATEWAY, ROUTES, &[]).is_none());
 }

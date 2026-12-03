@@ -1,7 +1,7 @@
 //! Needs root and a veth pair, so it is ignored by default:
 //!
 //! ```text
-//! ip link add v0 type veth peer name v1 && ip link set v1 up
+//! ip link add eth8 type veth peer name eth9 && ip link set eth9 up
 //! cargo test -p rustkvm --test internet_passthrough_root -- --ignored
 //! ```
 
@@ -34,9 +34,9 @@ impl RelaxedReversePath {
         let mut saved = Vec::new();
         for (scope, key, value) in [
             ("all", "rp_filter", "0"),
-            ("v1", "rp_filter", "0"),
+            ("eth9", "rp_filter", "0"),
             ("all", "accept_local", "1"),
-            ("v1", "accept_local", "1"),
+            ("eth9", "accept_local", "1"),
         ] {
             let path = format!("/proc/sys/net/ipv4/conf/{scope}/{key}");
             if let Ok(old) = std::fs::read_to_string(&path) {
@@ -66,12 +66,12 @@ fn iptables(args: &[&str]) -> String {
 }
 
 #[tokio::test]
-#[ignore = "needs root and the veth pair v0/v1"]
+#[ignore = "needs root and the veth pair eth8/eth9"]
 async fn serves_a_target_and_cleans_up() {
     let forward_before = std::fs::read_to_string("/proc/sys/net/ipv4/ip_forward").expect("read");
     let cfg = InternetPassthroughConfig {
         enabled: true,
-        interface: "v0".into(),
+        interface: "eth8".into(),
         address: "10.77.0.1".into(),
     };
     let _relaxed = RelaxedReversePath::new();
@@ -80,10 +80,10 @@ async fn serves_a_target_and_cleans_up() {
     let forward = std::fs::read_to_string("/proc/sys/net/ipv4/ip_forward").expect("read");
     assert_eq!(forward.trim(), "1");
     assert!(iptables(&["-t", "nat", "-S", "POSTROUTING"]).contains("RKVM_PT_NAT"));
-    assert!(iptables(&["-S", "INPUT"]).contains("-i v0 -j RKVM_PT_IN"));
+    assert!(iptables(&["-S", "INPUT"]).contains("-i eth8 -j RKVM_PT_IN"));
 
     let client = UdpSocket::bind(SocketAddrV4::new(Ipv4Addr::UNSPECIFIED, 68)).await.expect("bind");
-    client.bind_device(Some(b"v1")).expect("bind to v1");
+    client.bind_device(Some(b"eth9")).expect("bind to eth9");
     client.set_broadcast(true).expect("broadcast");
     let mac = [2, 0, 0, 0, 0, 0x42];
     client
