@@ -1,0 +1,11 @@
+diff --git a/configs/rockchip_rk3588_defconfig b/configs/rockchip_rk3588_defconfig
+--- a/configs/rockchip_rk3588_defconfig
++++ b/configs/rockchip_rk3588_defconfig
+@@ -48,6 +48,7 @@ BR2_PACKAGE_JPEG_TURBO_JPEG6=y
+ BR2_PACKAGE_LIBV4L=y
+ BR2_PACKAGE_CHRONY=y
+ BR2_PACKAGE_DHCPCD=y
++BR2_PACKAGE_IPTABLES=y
+ BR2_PACKAGE_DROPBEAR=y
+ BR2_PACKAGE_UTIL_LINUX_MOUNT=y
+ BR2_TARGET_ROOTFS_EXT2=y
